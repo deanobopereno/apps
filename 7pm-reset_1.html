@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#101318">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>7pm Reset</title>
+<style>
+  :root{
+    --bg:#101318;
+    --surface:#1a1f27;
+    --surface2:#232a34;
+    --line:#2c3440;
+    --text:#e8ecf1;
+    --muted:#8a94a3;
+    --amber:#eda94e;
+    --amber-dim:rgba(237,169,78,.14);
+    --green:#6fbf8f;
+    --green-dim:rgba(111,191,143,.14);
+    --red:#d97a6c;
+    --radius:16px;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:16px;line-height:1.45;
+    overscroll-behavior:none;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;position:relative}
+  .screen{display:none;flex-direction:column;flex:1;padding:20px 18px calc(96px + env(safe-area-inset-bottom))}
+  .screen.active{display:flex}
+  button{font:inherit;color:inherit;border:none;background:none;cursor:pointer;touch-action:manipulation}
+  button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+  input{font:inherit}
+
+  /* ---------- HOME ---------- */
+  .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber);font-weight:600}
+  h1{font-size:32px;font-weight:800;letter-spacing:-.02em;margin-top:4px}
+  .sub{color:var(--muted);font-size:14px;margin-top:4px}
+  .chips{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+  .chip{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;color:var(--muted)}
+  .chip strong{color:var(--text)}
+  .chip.glow{border-color:var(--amber);color:var(--amber);background:var(--amber-dim)}
+
+  .note-banner{margin-top:16px;background:var(--amber-dim);border:1px solid rgba(237,169,78,.35);border-radius:var(--radius);padding:12px 14px;font-size:14px;display:none}
+  .note-banner.show{display:block}
+  .note-banner .nb-label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--amber);font-weight:700;margin-bottom:2px}
+  .note-banner .nb-clear{float:right;color:var(--muted);font-size:12px;padding:2px 6px}
+
+  .section-label{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:24px 0 10px}
+
+  .mode-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mode-card{background:var(--surface);border:1.5px solid var(--line);border-radius:var(--radius);padding:14px;text-align:left;transition:border-color .15s,background .15s}
+  .mode-card .mc-time{font-family:var(--mono);font-size:24px;font-weight:700}
+  .mode-card .mc-name{font-size:13px;color:var(--muted);margin-top:2px}
+  .mode-card.selected{border-color:var(--amber);background:var(--amber-dim)}
+  .mode-card.selected .mc-time{color:var(--amber)}
+
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-bottom:10px}
+  .toggle-row .tr-name{font-size:15px;font-weight:600}
+  .toggle-row .tr-desc{font-size:12.5px;color:var(--muted);margin-top:1px}
+  .switch{width:52px;height:30px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);position:relative;flex-shrink:0;transition:background .15s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--muted);transition:transform .15s,background .15s}
+  .switch.on{background:var(--amber)}
+  .switch.on::after{transform:translateX(22px);background:#101318}
+
+  /* Route preview — the path through the house */
+  .route{position:relative;padding-left:26px}
+  .route::before{content:"";position:absolute;left:8px;top:10px;bottom:10px;width:2px;background:var(--line);border-radius:2px}
+  .route-stop{position:relative;display:flex;justify-content:space-between;align-items:baseline;padding:7px 0;font-size:14.5px}
+  .route-stop::before{content:"";position:absolute;left:-24px;top:13px;width:10px;height:10px;border-radius:50%;background:var(--surface2);border:2px solid var(--muted)}
+  .route-stop.off{opacity:.35;text-decoration:line-through}
+  .route-stop .rs-min{font-family:var(--mono);color:var(--muted);font-size:13px}
+  .route-stop .rs-flag{color:var(--amber);font-size:12px;margin-left:6px}
+
+  /* ---------- FIXED BOTTOM BAR ---------- */
+  .bottom-bar{position:fixed;left:0;right:0;bottom:0;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--bg) 65%,transparent);max-width:480px;margin:0 auto;display:none;gap:10px}
+  .bottom-bar.active{display:flex}
+  .btn{border-radius:var(--radius);font-weight:700;font-size:16px;padding:16px;min-height:56px;display:flex;align-items:center;justify-content:center;gap:8px;transition:transform .08s,filter .15s}
+  .btn:active{transform:scale(.97)}
+  .btn-primary{background:var(--amber);color:#101318;flex:1}
+  .btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--line)}
+  .btn-ghost{background:none;color:var(--muted);border:1px solid var(--line)}
+  .btn-full{width:100%}
+
+  /* ---------- RUN SCREEN ---------- */
+  .run-top{text-align:center;padding-top:6px}
+  .run-mode{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .big-timer{font-family:var(--mono);font-size:64px;font-weight:700;letter-spacing:-.02em;line-height:1.1;font-variant-numeric:tabular-nums}
+  .big-timer.low{color:var(--amber)}
+  .progress-track{height:8px;background:var(--surface2);border-radius:99px;margin:12px 0 4px;overflow:hidden}
+  .progress-fill{height:100%;background:var(--amber);border-radius:99px;width:0%;transition:width .5s linear}
+  .zone-dots{display:flex;gap:5px;justify-content:center;margin-top:10px}
+  .zdot{width:8px;height:8px;border-radius:50%;background:var(--surface2);border:1px solid var(--line)}
+  .zdot.done{background:var(--green);border-color:var(--green)}
+  .zdot.skipped{background:var(--surface2);border-color:var(--red)}
+  .zdot.now{background:var(--amber);border-color:var(--amber)}
+
+  .interrupt-btn{margin:14px auto 0;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:10px 18px;font-size:14px;font-weight:600;color:var(--muted)}
+
+  .zone-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px;margin-top:18px;flex:1;display:flex;flex-direction:column}
+  .zone-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+  .zone-name{font-size:22px;font-weight:800;letter-spacing:-.01em}
+  .zone-step{font-size:12px;color:var(--muted);font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+  .zone-time{font-family:var(--mono);font-size:14px;color:var(--muted);background:var(--surface2);border-radius:8px;padding:4px 9px;font-variant-numeric:tabular-nums}
+  .zone-time.over{color:var(--amber);background:var(--amber-dim)}
+  .zone-flag{display:inline-block;font-size:12px;font-weight:700;color:var(--amber);background:var(--amber-dim);border-radius:6px;padding:2px 8px;margin-bottom:8px}
+
+  .tasks{margin-top:10px;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+  .task{display:flex;align-items:center;gap:12px;background:var(--surface2);border:1px solid var(--line);border-radius:12px;padding:13px 14px;font-size:15px;text-align:left;width:100%;transition:opacity .15s}
+  .task .box{width:24px;height:24px;border-radius:8px;border:2px solid var(--muted);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:#101318;transition:background .12s,border-color .12s}
+  .task.checked{opacity:.55}
+  .task.checked .box{background:var(--green);border-color:var(--green)}
+  .task.checked .t-label{text-decoration:line-through}
+
+  /* ---------- PAUSE OVERLAY ---------- */
+  .overlay{position:fixed;inset:0;background:rgba(10,12,16,.92);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
+  .overlay.show{display:flex}
+  .overlay-card{text-align:center;max-width:340px;width:100%}
+  .overlay-card .o-icon{font-size:44px}
+  .overlay-card h2{font-size:26px;font-weight:800;margin:10px 0 6px}
+  .overlay-card p{color:var(--muted);font-size:15px;margin-bottom:22px}
+
+  /* ---------- DONE SCREEN ---------- */
+  .done-hero{text-align:center;padding-top:28px}
+  .done-hero .d-icon{font-size:52px}
+  .done-hero h2{font-size:28px;font-weight:800;margin-top:8px;letter-spacing:-.01em}
+  .done-hero .d-sub{color:var(--muted);margin-top:4px;font-size:15px}
+  .stat-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:22px}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 8px;text-align:center}
+  .stat .s-num{font-family:var(--mono);font-size:26px;font-weight:700}
+  .stat .s-lbl{font-size:11.5px;color:var(--muted);margin-top:2px;letter-spacing:.04em;text-transform:uppercase}
+  .stat.g .s-num{color:var(--green)}
+  .stat.a .s-num{color:var(--amber)}
+  .summary-list{margin-top:18px;display:flex;flex-direction:column;gap:6px}
+  .sum-item{display:flex;justify-content:space-between;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:11px 14px;font-size:14.5px}
+  .sum-item .badge{font-size:12px;font-weight:700;border-radius:6px;padding:3px 9px}
+  .badge.done{color:var(--green);background:var(--green-dim)}
+  .badge.skip{color:var(--red);background:rgba(217,122,108,.14)}
+  .badge.miss{color:var(--muted);background:var(--surface2)}
+  .weekly-line{margin-top:20px;text-align:center;font-size:15px;color:var(--muted)}
+  .weekly-line strong{color:var(--amber)}
+  .note-box{margin-top:20px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .note-box label{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:700;display:block;margin-bottom:8px}
+  .note-box input{width:100%;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:13px 14px;color:var(--text);font-size:15px}
+  .note-box input::placeholder{color:#5c6673}
+  .note-box input:focus{outline:none;border-color:var(--amber)}
+
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ HOME ============ -->
+  <section class="screen active" id="screen-home">
+    <div>
+      <div class="eyebrow">Showers are on</div>
+      <h1>7pm Reset</h1>
+      <div class="sub" id="home-date"></div>
+      <div class="chips">
+        <div class="chip" id="chip-week"><strong>0</strong>&nbsp;resets this week</div>
+        <div class="chip" id="chip-streak" style="display:none"></div>
+      </div>
+    </div>
+
+    <div class="note-banner" id="note-banner">
+      <button class="nb-clear" id="note-clear">clear</button>
+      <div class="nb-label">Tomorrow me will thank me for</div>
+      <div id="note-text"></div>
+    </div>
+
+    <div class="section-label">Tonight's reset</div>
+    <div class="mode-row">
+      <button class="mode-card selected" id="mode-full">
+        <div class="mc-time">25:00</div>
+        <div class="mc-name">Full reset · 7 zones</div>
+      </button>
+      <button class="mode-card" id="mode-mini">
+        <div class="mc-time">10:00</div>
+        <div class="mc-name">Minimum viable · 4 zones</div>
+      </button>
+    </div>
+
+    <div class="section-label">Options</div>
+    <div class="toggle-row" id="opt-bathroom">
+      <div>
+        <div class="tr-name">Toilet priority</div>
+        <div class="tr-desc">Extra time and tasks around the toilet</div>
+      </div>
+      <div class="switch" id="sw-bathroom"></div>
+    </div>
+    <div class="toggle-row" id="opt-nosweep">
+      <div>
+        <div class="tr-name">No sweeping tonight</div>
+        <div class="tr-desc">Floors are fine — skip the sweep zone</div>
+      </div>
+      <div class="switch" id="sw-nosweep"></div>
+    </div>
+
+    <div class="section-label">Route through the house</div>
+    <div class="route" id="route-preview"></div>
+  </section>
+
+  <!-- ============ RUN ============ -->
+  <section class="screen" id="screen-run">
+    <div class="run-top">
+      <div class="run-mode" id="run-mode-label">Full reset</div>
+      <div class="big-timer" id="big-timer">25:00</div>
+      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+      <div class="zone-dots" id="zone-dots"></div>
+      <button class="interrupt-btn" id="btn-interrupt">&#9208;&#65038; Kid interruption</button>
+    </div>
+
+    <div class="zone-card">
+      <div class="zone-head">
+        <div>
+          <div class="zone-step" id="zone-step">Zone 1 of 7</div>
+          <div class="zone-name" id="zone-name">Living room</div>
+        </div>
+        <div class="zone-time" id="zone-time">0:00 / 3:00</div>
+      </div>
+      <div id="zone-flag-slot"></div>
+      <div class="tasks" id="task-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ DONE ============ -->
+  <section class="screen" id="screen-done">
+    <div class="done-hero">
+      <div class="d-icon" id="done-icon">&#10024;</div>
+      <h2 id="done-title">House reset</h2>
+      <div class="d-sub" id="done-sub"></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat g"><div class="s-num" id="stat-zones">0</div><div class="s-lbl">Zones done</div></div>
+      <div class="stat"><div class="s-num" id="stat-tasks">0</div><div class="s-lbl">Tasks ticked</div></div>
+      <div class="stat a"><div class="s-num" id="stat-time">0:00</div><div class="s-lbl">Time used</div></div>
+    </div>
+    <div class="summary-list" id="summary-list"></div>
+    <div class="weekly-line" id="weekly-line"></div>
+    <div class="note-box">
+      <label for="note-input">Tomorrow me will thank me for&hellip;</label>
+      <input type="text" id="note-input" placeholder="e.g. clear bench, school bags ready" maxlength="80" autocomplete="off">
+    </div>
+  </section>
+
+  <!-- ============ BOTTOM BARS ============ -->
+  <div class="bottom-bar active" id="bar-home">
+    <button class="btn btn-primary btn-full" id="btn-start">Start 7pm Reset</button>
+  </div>
+  <div class="bottom-bar" id="bar-run">
+    <button class="btn btn-ghost" id="btn-skip">Skip</button>
+    <button class="btn btn-secondary" id="btn-add2">+2 min</button>
+    <button class="btn btn-primary" id="btn-done-zone">Zone done &#10003;</button>
+  </div>
+  <div class="bottom-bar" id="bar-done">
+    <button class="btn btn-primary btn-full" id="btn-finish">Save &amp; back to start</button>
+  </div>
+
+  <!-- ============ PAUSE OVERLAY ============ -->
+  <div class="overlay" id="pause-overlay">
+    <div class="overlay-card">
+      <div class="o-icon">&#128102;</div>
+      <h2>Paused</h2>
+      <p>Timer's on hold. Go be a dad &mdash; the house can wait.</p>
+      <button class="btn btn-primary btn-full" id="btn-resume">Resume reset</button>
+      <button class="btn btn-ghost btn-full" id="btn-abandon" style="margin-top:10px">End tonight's reset</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- DATA ---------------- */
+  // Route follows the house: entry/living -> dining -> kitchen -> toilet/bathroom -> laundry -> sweep back through -> final scan.
+  const FULL_ZONES = [
+    { id:"living", name:"Living room", min:3, tasks:[
+      "Pick up obvious clutter","Remotes and controllers back","Fold or straighten blankets","Kids' items into the basket","Close the loungeroom curtains","Clear floor enough for sweeping"
+    ]},
+    { id:"dining", name:"Dining", min:3, tasks:[
+      "Clear the dining table","Dishes over near the sink","Quick wipe of the table","Push chairs in","Close the dining room curtains","Pick up floor clutter"
+    ]},
+    { id:"kitchen", name:"Kitchen", min:5, tasks:[
+      "Dishes into sink or dishwasher","Wipe the bench","Wipe stovetop if needed","Quick sink reset","Rubbish into the bin","Tomorrow basics: lunchboxes, drink bottles, school stuff"
+    ]},
+    { id:"toilet", name:"Toilet", min:3, tasks:[
+      "Wipe toilet seat and rim","Wipe floor tiles around the base (thanks Ziggy)","Spray and wipe where needed","Check the hand towel"
+    ]},
+    { id:"laundry", name:"Laundry prep", min:2, tasks:[
+      "Dirty clothes into the basket","Move wet washing if needed","Clear the dryer / laundry bench","Machine empty and ready for a load"
+    ]},
+    { id:"sweep", name:"Sweep path", min:5, tasks:[
+      "Start at kitchen / dining","Sweep the living room traffic path","Toilet doorway if needed","Sweep towards one collection point","Dustpan, done, put it away"
+    ]},
+    { id:"bathroom", name:"Bathroom (after showers)", min:3, tasks:[
+      "Floor check after showers","Hang towels properly","Shower clothes and wet towels gathered up","Drop washing in the machine — start a load if it's worth it"
+    ]},
+    { id:"final", name:"Final scan", min:1, tasks:[
+      "Unnecessary lights off","Check the front entry","Quick visual scan","Stop when the timer ends"
+    ]}
+  ];
+
+  const MINI_ZONES = [
+    { id:"toilet", name:"Toilet hit", min:3, tasks:[
+      "Wipe toilet seat and rim","Wipe tiles around the base","Quick spray where needed"
+    ]},
+    { id:"kitchen", name:"Kitchen bench & sink", min:3, tasks:[
+      "Dishes into sink or dishwasher","Wipe the bench","Quick sink reset"
+    ]},
+    { id:"living", name:"Clutter basket run", min:3, tasks:[
+      "Dining table cleared","Living room clutter into the basket","Kids' stuff to their rooms (doorway drop is fine)"
+    ]},
+    { id:"final", name:"Final scan", min:1, tasks:[
+      "Lights off","Quick visual scan"
+    ]}
+  ];
+
+  const BATHROOM_EXTRA = ["Under-seat wipe","Wall tiles beside the toilet","Fresh spray of the bowl"];
+
+  /* ---------------- STORAGE ---------------- */
+  const store = {
+    get(k, fallback){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; }catch(e){ return fallback; } },
+    set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+  };
+  let prefs = store.get("hr_prefs", { mode:"full", bathroom:false, nosweep:false });
+  let history = store.get("hr_history", []);   // [{date:"YYYY-MM-DD", zonesDone, zonesTotal, tasksDone, secondsUsed, mode}]
+  let note = store.get("hr_note", "");
+
+  /* ---------------- STATE ---------------- */
+  let zones = [];            // active zone list for this run
+  let zoneStatus = [];       // "pending" | "done" | "skipped" | "missed"
+  let zoneChecks = [];       // array of Sets
+  let current = 0;
+  let totalSeconds = 0, remaining = 0, zoneElapsed = 0;
+  let ticker = null, paused = false, running = false;
+  let wakeLock = null;
+
+  /* ---------------- HELPERS ---------------- */
+  const $ = id => document.getElementById(id);
+  const fmt = s => { s = Math.max(0, s); const m = Math.floor(s/60), r = s%60; return m + ":" + String(r).padStart(2,"0"); };
+  const todayStr = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+
+  function weekCount(){
+    const now = new Date();
+    const day = (now.getDay() + 6) % 7;              // Monday = 0
+    const monday = new Date(now); monday.setHours(0,0,0,0); monday.setDate(now.getDate() - day);
+    return new Set(history.filter(h => new Date(h.date + "T12:00:00") >= monday).map(h => h.date)).size;
+  }
+  function dayStreak(){
+    const days = new Set(history.map(h => h.date));
+    let streak = 0; const d = new Date();
+    if(!days.has(todayStr())) d.setDate(d.getDate()-1);   // streak can end yesterday
+    for(;;){
+      const key = d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+      if(days.has(key)){ streak++; d.setDate(d.getDate()-1); } else break;
+    }
+    return streak;
+  }
+
+  function buildZones(){
+    let list;
+    if(prefs.mode === "mini"){
+      list = MINI_ZONES.map(z => ({...z, tasks:[...z.tasks]}));
+    }else{
+      list = FULL_ZONES
+        .filter(z => !(prefs.nosweep && z.id === "sweep"))
+        .map(z => ({...z, tasks:[...z.tasks]}));
+    }
+    if(prefs.bathroom){
+      const b = list.find(z => z.id === "toilet");
+      if(b){ b.min += 2; b.tasks = b.tasks.concat(BATHROOM_EXTRA); b.priority = true; }
+    }
+    return list;
+  }
+
+  /* ---------------- HOME ---------------- */
+  function renderHome(){
+    $("home-date").textContent = new Date().toLocaleDateString("en-AU",{weekday:"long", day:"numeric", month:"long"});
+    $("chip-week").innerHTML = "<strong>" + weekCount() + "</strong>&nbsp;reset" + (weekCount()===1?"":"s") + " this week";
+    const streak = dayStreak();
+    const chipS = $("chip-streak");
+    if(streak >= 2){ chipS.style.display=""; chipS.className="chip glow"; chipS.innerHTML = "&#128293; " + streak + "-night streak"; }
+    else chipS.style.display = "none";
+
+    // note banner
+    const nb = $("note-banner");
+    if(note){ nb.classList.add("show"); $("note-text").textContent = note; } else nb.classList.remove("show");
+
+    // mode cards
+    $("mode-full").classList.toggle("selected", prefs.mode === "full");
+    $("mode-mini").classList.toggle("selected", prefs.mode === "mini");
+
+    // switches
+    $("sw-bathroom").classList.toggle("on", prefs.bathroom);
+    $("sw-nosweep").classList.toggle("on", prefs.nosweep);
+    $("opt-nosweep").style.opacity = prefs.mode === "mini" ? .4 : 1;
+
+    // route preview
+    const list = buildZones();
+    $("route-preview").innerHTML = list.map(z =>
+      '<div class="route-stop">' +
+        '<span>' + z.name + (z.priority ? '<span class="rs-flag">priority</span>' : '') + '</span>' +
+        '<span class="rs-min">' + z.min + ' min</span>' +
+      '</div>'
+    ).join("") + (prefs.mode==="full" && prefs.nosweep
+      ? '<div class="route-stop off"><span>Sweep path</span><span class="rs-min">skipped</span></div>' : "");
+
+    const total = list.reduce((a,z)=>a+z.min,0);
+    $("btn-start").textContent = "Start " + total + "-minute Reset";
+  }
+
+  /* ---------------- RUN ---------------- */
+  function startRun(){
+    zones = buildZones();
+    zoneStatus = zones.map(()=> "pending");
+    zoneChecks = zones.map(()=> new Set());
+    current = 0;
+    totalSeconds = zones.reduce((a,z)=>a+z.min,0) * 60;
+    remaining = totalSeconds;
+    zoneElapsed = 0;
+    running = true; paused = false;
+
+    showScreen("run");
+    $("run-mode-label").textContent = (prefs.mode==="mini" ? "Minimum viable reset" : "Full reset");
+    renderZone();
+    updateTimerUI();
+    ticker = setInterval(tick, 1000);
+    requestWake();
+  }
+
+  function tick(){
+    if(paused || !running) return;
+    remaining--; zoneElapsed++;
+    updateTimerUI();
+    if(remaining <= 0) endRun("time");
+  }
+
+  function updateTimerUI(){
+    const bt = $("big-timer");
+    bt.textContent = fmt(remaining);
+    bt.classList.toggle("low", remaining <= 120);
+    const pct = totalSeconds ? Math.min(100, 100 * (totalSeconds - remaining) / totalSeconds) : 0;
+    $("progress-fill").style.width = pct + "%";
+    const z = zones[current];
+    if(z){
+      const zt = $("zone-time");
+      zt.textContent = fmt(zoneElapsed) + " / " + z.min + ":00";
+      zt.classList.toggle("over", zoneElapsed > z.min * 60);
+    }
+  }
+
+  function renderZone(){
+    const z = zones[current];
+    $("zone-step").textContent = "Zone " + (current+1) + " of " + zones.length;
+    $("zone-name").textContent = z.name;
+    $("zone-flag-slot").innerHTML = z.priority ? '<span class="zone-flag">Toilet priority on</span>' : "";
+    $("task-list").innerHTML = z.tasks.map((t,i) =>
+      '<button class="task" data-i="' + i + '"><span class="box"></span><span class="t-label">' + t + '</span></button>'
+    ).join("");
+    // restore checks (in case of returning)
+    zoneChecks[current].forEach(i => {
+      const el = $("task-list").querySelector('[data-i="' + i + '"]');
+      if(el){ el.classList.add("checked"); el.querySelector(".box").textContent = "\u2713"; }
+    });
+    // dots
+    $("zone-dots").innerHTML = zones.map((_,i) => {
+      let cls = "zdot";
+      if(i === current) cls += " now";
+      else if(zoneStatus[i] === "done") cls += " done";
+      else if(zoneStatus[i] === "skipped") cls += " skipped";
+      return '<div class="' + cls + '"></div>';
+    }).join("");
+    $("btn-done-zone").innerHTML = (current === zones.length - 1) ? "Finish reset &#10003;" : "Zone done &#10003;";
+    updateTimerUI();
+  }
+
+  function advance(status){
+    zoneStatus[current] = status;
+    if(current < zones.length - 1){
+      current++; zoneElapsed = 0;
+      renderZone();
+      if(navigator.vibrate) navigator.vibrate(30);
+    }else{
+      endRun("finished");
+    }
+  }
+
+  function endRun(reason){
+    running = false;
+    clearInterval(ticker); ticker = null;
+    releaseWake();
+    // anything still pending is "missed" (unless it's the current zone with ticks — count generously)
+    zoneStatus = zoneStatus.map((s,i) => {
+      if(s !== "pending") return s;
+      if(i === current && zoneChecks[i].size > 0) return "done";
+      return "missed";
+    });
+    renderDone(reason);
+    showScreen("done");
+  }
+
+  /* ---------------- DONE ---------------- */
+  function renderDone(reason){
+    const zonesDone = zoneStatus.filter(s => s === "done").length;
+    const tasksDone = zoneChecks.reduce((a,s)=>a+s.size,0);
+    const used = totalSeconds - Math.max(0, remaining);
+
+    $("done-icon").innerHTML = reason === "time" ? "&#9200;" : "&#10024;";
+    $("done-title").textContent = reason === "time" ? "Time's up" : "House reset";
+    $("done-sub").textContent = reason === "time"
+      ? "Timer's done — whatever got done, got done."
+      : "Nice one. Kids to bed, house under control.";
+
+    $("stat-zones").textContent = zonesDone + "/" + zones.length;
+    $("stat-tasks").textContent = tasksDone;
+    $("stat-time").textContent = fmt(used);
+
+    $("summary-list").innerHTML = zones.map((z,i) => {
+      const s = zoneStatus[i];
+      const badge = s === "done" ? '<span class="badge done">Done</span>'
+                  : s === "skipped" ? '<span class="badge skip">Skipped</span>'
+                  : '<span class="badge miss">Not reached</span>';
+      return '<div class="sum-item"><span>' + z.name + '</span>' + badge + '</div>';
+    }).join("");
+
+    // save history now (one entry per run)
+    history.push({ date: todayStr(), zonesDone, zonesTotal: zones.length, tasksDone, secondsUsed: used, mode: prefs.mode });
+    if(history.length > 400) history = history.slice(-400);
+    store.set("hr_history", history);
+
+    const wc = weekCount();
+    const streak = dayStreak();
+    $("weekly-line").innerHTML = "You've reset the house <strong>" + wc + " time" + (wc===1?"":"s") + "</strong> this week" +
+      (streak >= 2 ? " &middot; <strong>" + streak + "-night streak</strong> &#128293;" : "") + ".";
+
+    $("note-input").value = "";
+  }
+
+  /* ---------------- SCREENS ---------------- */
+  function showScreen(name){
+    ["home","run","done"].forEach(n => {
+      $("screen-" + n).classList.toggle("active", n === name);
+      $("bar-" + n).classList.toggle("active", n === name);
+    });
+    window.scrollTo(0,0);
+  }
+
+  /* ---------------- WAKE LOCK (keeps screen on, best effort) ---------------- */
+  async function requestWake(){ try{ if("wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen"); }catch(e){} }
+  function releaseWake(){ try{ if(wakeLock){ wakeLock.release(); wakeLock = null; } }catch(e){} }
+  document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible" && running && !paused) requestWake(); });
+
+  /* ---------------- EVENTS ---------------- */
+  $("mode-full").addEventListener("click", () => { prefs.mode = "full"; store.set("hr_prefs", prefs); renderHome(); });
+  $("mode-mini").addEventListener("click", () => { prefs.mode = "mini"; store.set("hr_prefs", prefs); renderHome(); });
+  $("opt-bathroom").addEventListener("click", () => { prefs.bathroom = !prefs.bathroom; store.set("hr_prefs", prefs); renderHome(); });
+  $("opt-nosweep").addEventListener("click", () => { if(prefs.mode==="mini") return; prefs.nosweep = !prefs.nosweep; store.set("hr_prefs", prefs); renderHome(); });
+
+  $("note-clear").addEventListener("click", e => { e.stopPropagation(); note = ""; store.set("hr_note", note); renderHome(); });
+
+  $("btn-start").addEventListener("click", startRun);
+
+  $("task-list").addEventListener("click", e => {
+    const btn = e.target.closest(".task");
+    if(!btn) return;
+    const i = Number(btn.dataset.i);
+    const set = zoneChecks[current];
+    if(set.has(i)){ set.delete(i); btn.classList.remove("checked"); btn.querySelector(".box").textContent = ""; }
+    else{ set.add(i); btn.classList.add("checked"); btn.querySelector(".box").textContent = "\u2713"; if(navigator.vibrate) navigator.vibrate(15); }
+  });
+
+  $("btn-done-zone").addEventListener("click", () => advance("done"));
+  $("btn-skip").addEventListener("click", () => advance("skipped"));
+  $("btn-add2").addEventListener("click", () => { remaining += 120; totalSeconds += 120; updateTimerUI(); });
+
+  $("btn-interrupt").addEventListener("click", () => { paused = true; releaseWake(); $("pause-overlay").classList.add("show"); });
+  $("btn-resume").addEventListener("click", () => { paused = false; requestWake(); $("pause-overlay").classList.remove("show"); });
+  $("btn-abandon").addEventListener("click", () => { $("pause-overlay").classList.remove("show"); paused = false; endRun("time"); });
+
+  $("btn-finish").addEventListener("click", () => {
+    const v = $("note-input").value.trim();
+    if(v){ note = v; store.set("hr_note", note); }
+    renderHome();
+    showScreen("home");
+  });
+
+  /* ---------------- INIT ---------------- */
+  renderHome();
+})();
+</script>
+</body>
+</html>
